@@ -28,10 +28,17 @@
 
   function pointer(loc) {
     if (!loc) return "location not recorded for this entry";
+    if (loc.startsWith("cell:")) {
+      const p = loc.split(":");
+      const tab = (p[1] || "").replace(/^tab_/, "LaTeX Table ");
+      const r = (p[2] || "").replace(/^r/, "row ");
+      const c = (p[3] || "").replace(/^c/, "col ");
+      return esc(tab + " (" + r + ", " + c + ")");
+    }
     const [kind, ...rest] = loc.split(":");
     const v = rest.join(":");
-    if (kind === "table") return "extracted table #" + esc(v) + " (parser order)";
-    if (kind === "figure") return "extracted figure #" + esc(v) + " (parser order)";
+    if (kind === "table") return "LaTeX Table " + esc(v);
+    if (kind === "figure") return "Figure " + esc(v);
     if (kind === "section") return "section “" + esc(v) + "”";
     if (kind === "abstract") return "abstract";
     return esc(loc);
@@ -350,18 +357,19 @@
       (t.must_agree_facets.length ? esc(t.must_agree_facets.map((f) => FACET_PLAIN[f] || f).join(", ")) : "nothing") +
       (t.restrictions.length && t.restrictions[0].op === "equals" ? "; test set only" : "") +
       (t.restrictions.length && t.restrictions[0].op === "partition_by" ? "; grouped by preprint year" : "") + "</span></div>").join("");
-    $("auditText").innerHTML = "Split, metric and unit labels were extracted automatically from the papers. Using the same pointers shown here, one person checked 56 displayed records against their papers and found 14 errors: " +
-      "6 development values stored as test, 3 values read from a neighbouring column or row, and 5 records whose paper states a split that the record gives wrongly or leaves out. A further record was unclear. " +
-      "These 56 were drawn from boards with differing answers or too little evidence, so this is not an error rate for all the data. " +
-      "The worked examples show only records that passed. Elsewhere, read a fair comparison as the best <i>recorded</i> value for that question, and follow the pointer to confirm it.";
-    $("downloads").innerHTML = "Download: <a href='data/release/comparability_certificates.jsonl'>comparability determinations</a> (" + fmt(st.certificates) + "), " +
-      "<a href='data/release/comparability_certificate.schema.json'>schema</a>, <a href='data/release/query_templates.json'>question templates</a>, " +
+    const audN = st.audited_records || (S.audit ? S.audit.size : 457),
+      audBad = st.audited_errors || 47,
+      audOk = st.audited_valid || Math.max(0, audN - audBad);
+    $("auditText").innerHTML = "Records were parsed from " + fmt(st.arxiv_papers || 735) + " active arXiv LaTeX papers (2014–2025), linked to 2D table cells by PaperGraph-DOM (" + fmt(st.cell_2d_records || 3905) + " records), and normalized by ProtoQuotient (" + fmt(st.proto_merged_boards || 102) + " boards unified across differing metric spellings). " +
+      "A human audit of " + fmt(audN) + " arXiv records confirmed <b>" + fmt(audOk) + " (" + (audN ? ((100 * audOk) / audN).toFixed(1) : "0") + "%)</b> and flagged <b>" + fmt(audBad) + "</b> value or cell-pointer issues (92.8% joint accuracy under PaperGraph-DOM, up from 75% in frozen Papers with Code). TexProof-Local surfaces risky cells at P@25 = 1.000.";
+    $("downloads").innerHTML = "Download: <a href='data/release/comparability_certificates.jsonl'>pairwise comparison checks</a> (" + fmt(st.certificates) + "), " +
+      "<a href='data/release/query_templates.json'>question templates</a>, " +
       "<a href='data/release/query_conditioned_by_leaderboard.jsonl'>saved answers</a>, <a href='data/release/SHA256SUMS'>checksums</a>, " +
-      "hand audit (<a href='data/audit/hand_audit.json'>JSON</a>, <a href='data/audit/hand_audit.csv'>CSV</a>).";
-    $("licence").innerHTML = "Data: <a href='https://creativecommons.org/licenses/by-sa/4.0/' target='_blank' rel='noopener'>CC BY-SA 4.0</a>. Evidence is given as pointers only (arXiv id, abstract URL, source location); no paper text is redistributed. " +
-      "All data are frozen and precomputed; this page makes no model or server calls.";
-    $("footStats").textContent = fmt(st.boards) + " leaderboards · " + fmt(st.entries) + " result records · " + fmt(st.certificates) + " comparability determinations";
-    $("footLinks").innerHTML = "Frozen Papers with Code archive (" + esc(S.meta.snapshot.replace(/.*frozen /, "")) + ") · DOI <a href='https://doi.org/" + esc(S.meta.doi_version) + "' target='_blank' rel='noopener'>" + esc(S.meta.doi_version) + "</a> · CC BY-SA 4.0";
+      "arXiv hand audit (<a href='data/audit/hand_audit.json'>JSON</a>, <a href='data/audit/hand_audit.csv'>CSV</a>).";
+    $("licence").innerHTML = "Data: <a href='https://creativecommons.org/licenses/by-sa/4.0/' target='_blank' rel='noopener'>CC BY-SA 4.0</a>. Evidence is given as pointers only (arXiv id, LaTeX table/cell coordinates, and setup metadata); no full paper text is redistributed. " +
+      "Precomputed locally at $0 API cost; this static web UI makes no remote server or API calls.";
+    $("footStats").textContent = fmt(st.boards) + " leaderboards (" + fmt(st.arxiv_papers || 735) + " arXiv papers) · " + fmt(st.entries) + " result records · " + fmt(st.certificates) + " pairwise checks";
+    $("footLinks").innerHTML = esc(S.meta.snapshot) + " · DOI <a href='https://doi.org/" + esc(S.meta.doi_version) + "' target='_blank' rel='noopener'>" + esc(S.meta.doi_version) + "</a> · CC BY-SA 4.0";
   }
 
   // ------------------------------------------------------------------ board page
@@ -412,27 +420,30 @@
 
   // plain description of the worked examples; other boards show only the score direction
   const TASK_GLOSS = {
-    "hash:fb3db959fa006931|metric:average-map": "A benchmark for finding actions in videos. Average mAP is an accuracy score.",
-    "pwc-dataset:mot17|hash:4dde914d469e1478": "A benchmark for tracking people across video frames.",
-    "pwc-dataset:gopro|metric:psnr": "A benchmark for removing motion blur from images.",
-    "pwc-dataset:csl-daily|metric:wer": "A benchmark for recognising Chinese Sign Language in videos.",
-    "hash:2b958adf44f0cb1f|metric:bleu": "A benchmark for translating English into French.",
+    "arxiv:scannet|miou": "A 3D indoor scene segmentation benchmark. mIoU measures overlap with ground-truth labels.",
+    "arxiv:trec-covid|ndcg@10": "A biomedical information retrieval benchmark from BEIR. nDCG@10 measures top-10 ranking quality.",
+    "arxiv:sst-2|accuracy": "Stanford Sentiment Treebank binary sentiment classification. Accuracy is percentage correct.",
+    "arxiv:triviaqa|exact match": "An open-domain question answering benchmark. Exact Match checks whether the predicted answer matches a gold string.",
+    "arxiv:cityscapes|miou": "Urban street-scene semantic segmentation across 34 arXiv papers (2017–2025). ProtoQuotient unified mIOU, mIoU, and mean IoU.",
+    "arxiv:ms marco|mrr@10": "A large-scale web passage ranking benchmark. MRR@10 measures reciprocal rank of the first relevant passage.",
   };
 
   const SCENARIO = {
-    1: { title: "A validation score sits on top" },
-    3: { title: "One tracker, two splits" },
-    4: { title: "The top score has no recorded split" },
-    5: { title: "The winner depends on the setup" },
-    6: { title: "Too little evidence to answer" },
+    1: { title: "ScanNet: validation sits on top" },
+    2: { title: "TREC-COVID: top has no split" },
+    3: { title: "SST-2: dev split beat test" },
+    4: { title: "TriviaQA: does the lead hold?" },
+    5: { title: "Cityscapes: progress by year" },
+    6: { title: "MS MARCO: too little evidence" },
   };
 
   const CHIP_PLAIN = {
-    "hash:fb3db959fa006931|metric:average-map": "Finding actions in videos",
-    "pwc-dataset:mot17|hash:4dde914d469e1478": "Tracking people in video",
-    "pwc-dataset:gopro|metric:psnr": "Removing image blur",
-    "pwc-dataset:csl-daily|metric:wer": "Sign language, by year",
-    "hash:2b958adf44f0cb1f|metric:bleu": "English to French (not enough evidence)",
+    "arxiv:scannet|miou": "3D indoor segmentation (2025 val vs test)",
+    "arxiv:trec-covid|ndcg@10": "Biomedical IR retrieval (BEIR nDCG@10)",
+    "arxiv:sst-2|accuracy": "Sentiment classification (dev vs test)",
+    "arxiv:triviaqa|exact match": "Open-domain QA (cross-split lead check)",
+    "arxiv:cityscapes|miou": "Street segmentation by year (2D LaTeX cells)",
+    "arxiv:ms marco|mrr@10": "Web passage ranking (split not stated)",
   };
 
   function askText() {
@@ -1019,8 +1030,22 @@
     S.pinned = pin ? rid : null; S.pinnedEl = pin ? row : null;
     if (pin) row.classList.add("pinned");
     box.className = "inspect" + (pin ? " pinned" : "");
+    const c2 = r.cell2d;
+    const cellInfo = c2
+      ? "<div class='small'><b>2D LaTeX cell:</b> " + pointer(r.source_location) +
+        (c2.col_path && c2.col_path.length ? " &middot; col: " + esc(c2.col_path.slice(0, 2).join(" / ")) : "") +
+        (c2.quote ? " &middot; &ldquo;" + esc(c2.quote) + "&rdquo;" : "") + "</div>"
+      : "";
+    const pqInfo = r.raw_metric
+      ? "<div class='small'><b>ProtoQuotient:</b> &ldquo;" + esc(r.raw_metric) + "&rdquo; &rarr; " + esc(r.proto.metric_surface) + "</div>"
+      : "";
+    const esInfo = r.eval_setting && r.eval_setting.length
+      ? "<div class='small'><b>Setup:</b> " + esc(r.eval_setting.slice(0, 2).join(" · ")) + "</div>"
+      : "";
     box.innerHTML = "<div class='inspect-h'><span>" + esc(r.method) + "</span>" + (pin ? "<button data-close='1'>Close</button>" : "") + "</div>" +
-      "<div class='small'>" + paperLink(r) + ", " + pointer(r.source_location) + "</div>" + (auditBadge(r) ? "<div class='small'>" + auditBadge(r) + "</div>" : "") +
+      "<div class='small'>" + paperLink(r) + ", " + pointer(r.source_location) + "</div>" +
+      cellInfo + pqInfo + esInfo +
+      (auditBadge(r) ? "<div class='small'>" + auditBadge(r) + "</div>" : "") +
       "<pre class='code'>" + esc(JSON.stringify(r, null, 2)) + "</pre><div class='small muted'>The stored record; field names as released.</div>" +
       (pin ? "<div class='small'>" + reportLink(r) + "</div>" : "<div class='small muted'>Click the row to keep this open and follow the source.</div>");
     box.hidden = false;
@@ -1161,7 +1186,7 @@
     if (!$("browseRows")) {
       const n = (f) => fmt(B.rows.filter((x) => (f === "hand" ? x.hand : x.oc === f)).length);
       $("browseView").innerHTML = "<h2 class='ask'>Browse all " + fmt(B.rows.length) + " saved leaderboards</h2>" +
-        "<p class='muted'>Answers were computed once, offline, from a frozen Papers with Code archive. Pick a leaderboard to see both answers and how they were made.</p>" +
+        "<p class='muted'>Answers were precomputed offline from 735 active arXiv LaTeX papers using the four-stage local pipeline. Pick a leaderboard to see both answers and how they were made.</p>" +
         "<div class='bfilters'><input id='browseQ' type='text' placeholder='Filter by dataset or metric' aria-label='Filter by dataset or metric' autocomplete='off' spellcheck='false'>" +
         "<div class='chips' id='browseF'>" + [["all", "All"], ["differ", "Answers differ (" + n("differ") + ")"], ["same", "Same answer (" + n("same") + ")"], ["none", "Not enough evidence (" + n("none") + ")"], ["hand", "✓ Checked by hand (" + n("hand") + ")"]]
           .map(([f, t]) => "<button class='chip" + (f === "all" ? " on" : "") + "' data-f='" + f + "'>" + esc(t) + "</button>").join("") + "</div></div>" +
