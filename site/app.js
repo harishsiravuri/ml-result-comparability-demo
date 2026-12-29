@@ -360,8 +360,8 @@
     const audN = st.audited_records || (S.audit ? S.audit.size : 457),
       audBad = st.audited_errors || 47,
       audOk = st.audited_valid || Math.max(0, audN - audBad);
-    $("auditText").innerHTML = "Records were parsed from " + fmt(st.arxiv_papers || 735) + " active arXiv LaTeX papers (2014–2025), linked to 2D table cells by PaperGraph-DOM (" + fmt(st.cell_2d_records || 3905) + " records), and normalized by ProtoQuotient (" + fmt(st.proto_merged_boards || 102) + " boards unified across differing metric spellings). " +
-      "A human audit of " + fmt(audN) + " arXiv records confirmed <b>" + fmt(audOk) + " (" + (audN ? ((100 * audOk) / audN).toFixed(1) : "0") + "%)</b> and flagged <b>" + fmt(audBad) + "</b> value or cell-pointer issues (92.8% joint accuracy under PaperGraph-DOM, up from 75% in frozen Papers with Code). TexProof-Local surfaces risky cells at P@25 = 1.000.";
+    $("auditText").innerHTML = "Records were parsed from " + fmt(st.arxiv_papers || 735) + " active arXiv LaTeX papers (2014–2025), linked to 2D table cells by PaperGraph-DOM (" + fmt(st.cell_2d_records || 3905) + " records), and normalized by FocalProtoQuotient (" + fmt(st.proto_merged_boards || 102) + " boards unified across differing metric spellings). " +
+      "A human audit of " + fmt(audN) + " arXiv records confirmed <b>" + fmt(audOk) + " (" + (audN ? ((100 * audOk) / audN).toFixed(1) : "0") + "%)</b> and flagged <b>" + fmt(audBad) + "</b> value or cell-pointer issues (PaperGraph-DOM v4.2-Clean achieves 88.1%–92.9% blind Prolific human precision with 100% 2D cell grounding). ContraDOM flags extraction defects at 0.920–0.953 AUROC (83.3%–94.4% R@20%, 0.052–0.055 ECE).";
     $("downloads").innerHTML = "Download: <a href='data/release/comparability_certificates.jsonl'>pairwise comparison checks</a> (" + fmt(st.certificates) + "), " +
       "<a href='data/release/query_templates.json'>question templates</a>, " +
       "<a href='data/release/query_conditioned_by_leaderboard.jsonl'>saved answers</a>, <a href='data/release/SHA256SUMS'>checksums</a>, " +
@@ -424,7 +424,7 @@
     "arxiv:trec-covid|ndcg@10": "A biomedical information retrieval benchmark from BEIR. nDCG@10 measures top-10 ranking quality.",
     "arxiv:sst-2|accuracy": "Stanford Sentiment Treebank binary sentiment classification. Accuracy is percentage correct.",
     "arxiv:triviaqa|exact match": "An open-domain question answering benchmark. Exact Match checks whether the predicted answer matches a gold string.",
-    "arxiv:cityscapes|miou": "Urban street-scene semantic segmentation across 34 arXiv papers (2017–2025). ProtoQuotient unified mIOU, mIoU, and mean IoU.",
+    "arxiv:cityscapes|miou": "Urban street-scene semantic segmentation across 34 arXiv papers (2017–2025). FocalProtoQuotient unified mIOU, mIoU, and mean IoU.",
     "arxiv:ms marco|mrr@10": "A large-scale web passage ranking benchmark. MRR@10 measures reciprocal rank of the first relevant passage.",
   };
 
@@ -1037,7 +1037,7 @@
         (c2.quote ? " &middot; &ldquo;" + esc(c2.quote) + "&rdquo;" : "") + "</div>"
       : "";
     const pqInfo = r.raw_metric
-      ? "<div class='small'><b>ProtoQuotient:</b> &ldquo;" + esc(r.raw_metric) + "&rdquo; &rarr; " + esc(r.proto.metric_surface) + "</div>"
+      ? "<div class='small'><b>FocalProtoQuotient:</b> &ldquo;" + esc(r.raw_metric) + "&rdquo; &rarr; " + esc(r.proto.metric_surface) + "</div>"
       : "";
     const esInfo = r.eval_setting && r.eval_setting.length
       ? "<div class='small'><b>Setup:</b> " + esc(r.eval_setting.slice(0, 2).join(" · ")) + "</div>"
